@@ -41,6 +41,7 @@ FRAGMENTEN = {
     40: (0.00, 2.75, (0.08, 0.62), "goal"),  # lijkt een blok van nr 23
     52: (4.50, 8.46, (0.18, 0.68), "blok"),  # Heer 19, liggend beeld, zie ZIJKANT
     53: (16.50, 19.92, (0.14, 0.70), "blok"),  # Blok Erik Luyk, liggend beeld, zie ZIJKANT
+    54: (0.00, 5.18, (0.00, 0.62), "goal"),  # WhatsApp-video, trainer staat achter het meisje
 }
 
 # Afwijkende uitsnede voor de antwoordclip, waar de herhaling anders in beeld staat
@@ -60,7 +61,7 @@ ZIJKANT = {
 }
 
 # Quizvolgorde als lijst bronnummers; leeg = voorbeeldmodus.
-VOLGORDE: list[int] = [45, 41, 27, 35, 43, 32, 18, 42, 23, 26, 9, 28, 14, 25, 51, 40, 52, 53]
+VOLGORDE: list[int] = [45, 41, 27, 35, 43, 32, 18, 42, 23, 26, 9, 28, 14, 25, 51, 40, 52, 53, 54]
 
 CODEC = ["-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
          "-r", "30", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"]

@@ -20,6 +20,7 @@
 | 16 | Goal | 40 · XRvxOCGkyVo | 0,00 s | 2,75 s |
 | 17 | Blok | 52 · eigen clip "Heer 19 draait om naar schot" (Dvs uit) | 4,50 s | 8,46 s |
 | 18 | Blok | 53 · XD-R_4WHu2o (Blok Erik Luyk) | 16,50 s | 19,92 s |
+| 19 | Goal | 54 · WhatsApp-video 2026-12-11 (trainer achter het meisje) | 0,00 s | 5,18 s |
 
 Clips staan in `clips/`: `NN_vraag.mp4` (eindigt met 2 s stilstaand beeld) en `NN_antwoord.mp4`.
 Knipmoment aanpassen: wijzig de regel in `knip.py` en draai `uv run python knip.py <bronnummer>`.
