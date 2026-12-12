@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knipmoment kiezen</title>
+<style>
+  :root { --bg:#14161a; --panel:#1f2329; --text:#e8eaed; --muted:#9aa3ad; --accent:#f2b705; --line:#343a43; --ok:#5fbf77; --bad:#e5604d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; }
+  header { display:flex; gap:14px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  h1 { font-size:17px; margin:0; }
+  .tel { color:var(--muted); margin-left:auto; }
+  main { display:grid; grid-template-columns:230px minmax(0,1fr) 330px; gap:16px; padding:16px; align-items:start; }
+  button { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 11px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.hoofd { background:var(--accent); color:#14161a; border-color:var(--accent); font-weight:600; }
+  .lijst { display:flex; flex-direction:column; gap:4px; }
+  .lijst button { text-align:left; display:flex; justify-content:space-between; gap:8px; }
+  .lijst button.actief { border-color:var(--accent); background:#2a2f37; }
+  .lijst button.uit { opacity:.45; text-decoration:line-through; }
+  .lijst .vink { color:var(--ok); }
+  .lijst h2, .paneel h2 { font-size:13px; color:var(--muted); margin:10px 0 2px; font-weight:600; }
+  .speler { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .beeld { position:relative; line-height:0; }
+  .beeld video { max-height:68vh; max-width:100%; background:#000; }
+  .masker { position:absolute; left:0; right:0; background:rgba(0,0,0,.78); pointer-events:none; }
+  #mboven { top:0; } #monder { bottom:0; }
+  .bevroren { position:absolute; top:8px; left:8px; background:var(--accent); color:#14161a; font-weight:700; padding:3px 8px; border-radius:4px; line-height:1.3; display:none; }
+  #balk { width:100%; accent-color:var(--accent); }
+  .rij { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .tijd { font:600 22px ui-monospace, monospace; min-width:5.5em; text-align:center; }
+  .paneel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .veld { display:grid; grid-template-columns:1fr 84px auto; gap:8px; align-items:center; }
+  input[type=number] { width:84px; font:inherit; background:#0e1013; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; }
+  input[type=range].band { width:100%; accent-color:var(--accent); }
+  .klein { color:var(--muted); font-size:13px; }
+  .ruw { color:var(--bad); font-size:13px; }
+  textarea { width:100%; height:170px; background:#0e1013; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font:12px ui-monospace, monospace; }
+  label.kies { display:flex; gap:8px; align-items:center; }
+  @media (max-width:1100px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Knipmoment per clip</h1>
+  <span id="titel"></span>
+  <span class="tel" id="tel"></span>
+</header>
+<main>
+  <nav class="lijst" id="lijst"></nav>
+
+  <section class="speler">
+    <div class="beeld">
+      <video id="v" muted playsinline preload="auto"></video>
+      <div class="masker" id="mboven"></div>
+      <div class="masker" id="monder"></div>
+      <div class="bevroren" id="bevroren">STOP — hier bevriest het beeld</div>
+    </div>
+    <input type="range" id="balk" min="0" max="1" step="0.001" value="0">
+    <div class="rij">
+      <button data-stap="-0.5">−0,5 s</button>
+      <button data-stap="-0.1">−0,1 s</button>
+      <button data-beeld="-1">−1 beeld</button>
+      <span class="tijd" id="nu">0,00 s</span>
+      <button data-beeld="1">+1 beeld</button>
+      <button data-stap="0.1">+0,1 s</button>
+      <button data-stap="0.5">+0,5 s</button>
+    </div>
+    <div class="rij">
+      <button id="speel">Afspelen / pauze (spatie)</button>
+      <button id="traag">Halve snelheid: uit</button>
+      <button class="hoofd" id="proef">Bekijk vraagclip (V)</button>
+    </div>
+  </section>
+
+  <aside class="paneel">
+    <div id="oms" class="klein"></div>
+    <div id="ruw" class="ruw"></div>
+    <div class="veld"><span>Start</span><input type="number" id="start" step="0.01" min="0"><button id="zetstart">Hier (S)</button></div>
+    <div class="veld"><span>Knipmoment</span><input type="number" id="knip" step="0.01" min="0"><button class="hoofd" id="zetknip">Hier (K)</button></div>
+    <h2>Uitsnede (donker = weggesneden in de vraagclip)</h2>
+    <div class="veld"><span>Boven</span><input type="number" id="boven" step="0.01" min="0" max="0.9"><span></span></div>
+    <input type="range" class="band" id="bovenr" min="0" max="0.9" step="0.01">
+    <div class="veld"><span>Onder</span><input type="number" id="onder" step="0.01" min="0.1" max="1"><span></span></div>
+    <input type="range" class="band" id="onderr" min="0.1" max="1" step="0.01">
+    <label class="kies"><input type="checkbox" id="gebruik"> Gebruik deze clip in de quiz</label>
+    <div class="rij" style="justify-content:flex-start">
+      <button class="hoofd" id="klaar">Klaar, volgende (Enter)</button>
+      <button id="herstel">Terug naar voorstel</button>
+    </div>
+    <p class="klein">Toetsen: ← → 0,1 s · , . één beeld · spatie afspelen · S start · K knipmoment · V vraagclip · Enter klaar</p>
+    <h2>Resultaat (plak terug in de chat)</h2>
+    <textarea id="uit" readonly></textarea>
+    <button id="kopieer">Kopieer resultaat</button>
+  </aside>
+</main>
+<script>
+// nr, YouTube-id, soort, start, knip, boven, onder, ruw (nog niet nagekeken), standaard gebruiken, omschrijving
+const CLIPS = [
+  [41,"_y3pmJ6EwsY","blok",0,4.27,0.08,0.65,false,true,"Blok 1 in jouw rangorde"],
+  [35,"XJQz1v0ON_k","blok",0,1.30,0.25,1.00,false,true,"Blok 2"],
+  [43,"PMAso_omjIQ","blok",0,2.28,0.25,0.82,false,true,"Blok 3"],
+  [18,"m9DP0dfyxZo","blok",6.5,9.42,0.30,0.95,false,true,"Blok 4 — tekst bovenin is weggesneden"],
+  [26,"Q5fmMHt5Pxc","blok",0,2.22,0.15,0.70,false,true,"Blok 5"],
+  [28,"z8b0nTBzcyw","blok",11.0,13.9,0.10,0.70,true,true,"Blok 6"],
+  [14,"0cp9ICyYIO0","blok",4.0,5.7,0.00,0.75,true,true,"Blok 7 — tekst 'KEIHARD!' staat in de eerste 3 s"],
+  [29,"rSSQF3ptXvI","blok",0,2.87,0.20,0.77,false,false,"Blok 8 (extra, staat uit)"],
+  [45,"EQQecdZ0nLg","goal",0,2.80,0.00,0.75,false,true,"Goal 1 in jouw rangorde"],
+  [27,"yaH051-XPCo","goal",0,1.95,0.00,0.85,false,true,"Goal 2"],
+  [32,"GaWnrbyRFQE","goal",0,2.62,0.00,1.00,false,true,"Goal 3"],
+  [42,"r9XoxUhH98g","goal",0,2.88,0.35,0.90,false,true,"Goal 4"],
+  [23,"A0aMNPH-xcQ","goal",0,1.80,0.25,0.89,false,true,"Goal 5 — scorebalk onderin is weggesneden"],
+  [9,"7PN3Iq6Stjw","goal",6.0,8.5,0.00,0.80,true,true,"Goal 6"],
+  [25,"s6njeUtqxpM","goal",6.0,9.5,0.00,0.80,true,true,"Goal 7"],
+  [7,"De-0rNFxmxM","goal",0,3.0,0.00,0.80,true,true,"Goal 8"],
+  [40,"XRvxOCGkyVo","goal",0,2.85,0.05,0.75,false,false,"Goal 9 (extra, staat uit)"],
+];
+const SLEUTEL = "goal-of-blok-knip-v1";
+const pad = n => String(n).padStart(2, "0");
+const nl = (x, d = 2) => Number(x).toFixed(d).replace(".", ",");
+const voorstel = c => ({ start:c[3], knip:c[4], boven:c[5], onder:c[6], gebruik:c[8], klaar:false });
+let staat = { i:0, clips:{} };
+try { const s = JSON.parse(localStorage.getItem(SLEUTEL)); if (s && s.clips) staat = s; } catch (e) {}
+for (const c of CLIPS) if (!staat.clips[c[0]]) staat.clips[c[0]] = voorstel(c);
+if (!(staat.i >= 0 && staat.i < CLIPS.length)) staat.i = 0;
+const bewaar = () => { try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) {} };
+
+const $ = id => document.getElementById(id);
+const v = $("v");
+const clip = () => CLIPS[staat.i];
+const inst = () => staat.clips[clip()[0]];
+let proef = false;
+
+function resultaat() {
+  return "nr soort start knip boven onder\n" + CLIPS.filter(c => staat.clips[c[0]].gebruik).map(c => {
+    const s = staat.clips[c[0]];
+    return `${pad(c[0])} ${c[2]} ${s.start.toFixed(2)} ${s.knip.toFixed(2)} ${s.boven.toFixed(2)} ${s.onder.toFixed(2)}${s.klaar ? "" : " (niet bevestigd)"}`;
+  }).join("\n");
+}
+function tekenLijst() {
+  let html = "", soort = "";
+  CLIPS.forEach((c, i) => {
+    if (c[2] !== soort) { soort = c[2]; html += `<h2>${soort === "blok" ? "Blokken" : "Goals"}</h2>`; }
+    const s = staat.clips[c[0]];
+    html += `<button data-i="${i}" class="${i === staat.i ? "actief" : ""} ${s.gebruik ? "" : "uit"}">
+      <span>nr ${pad(c[0])}</span><span class="vink">${s.klaar ? "✓" : ""}</span></button>`;
+  });
+  $("lijst").innerHTML = html;
+  const aan = CLIPS.filter(c => staat.clips[c[0]].gebruik);
+  const b = aan.filter(c => c[2] === "blok").length;
+  $("tel").textContent = `${aan.length} clips in de quiz (${b} blok, ${aan.length - b} goal) · ${aan.filter(c => staat.clips[c[0]].klaar).length} bevestigd`;
+  $("uit").value = resultaat();
+}
+function tekenVelden() {
+  const s = inst();
+  $("start").value = s.start.toFixed(2); $("knip").value = s.knip.toFixed(2);
+  $("boven").value = s.boven.toFixed(2); $("bovenr").value = s.boven;
+  $("onder").value = s.onder.toFixed(2); $("onderr").value = s.onder;
+  $("gebruik").checked = s.gebruik;
+  $("mboven").style.height = (s.boven * 100) + "%";
+  $("monder").style.height = ((1 - s.onder) * 100) + "%";
+}
+function laad() {
+  const c = clip();
+  proef = false; $("bevroren").style.display = "none";
+  v.src = `bron/${pad(c[0])}_${c[1]}.mp4`;
+  v.onloadedmetadata = () => { $("balk").max = v.duration; v.currentTime = Math.max(0, inst().knip - 1.0); };
+  $("titel").textContent = `nr ${pad(c[0])} · ${c[2]}`;
+  $("oms").textContent = c[9];
+  $("ruw").textContent = c[7] && !inst().klaar ? "Ruwe schatting: dit knipmoment heb ik nog niet nagekeken, stel het zelf in." : "";
+  tekenVelden(); tekenLijst(); bewaar();
+}
+function zet(veld, waarde) {
+  const s = inst();
+  waarde = Math.round(waarde * 100) / 100;
+  if (!isFinite(waarde)) return;
+  s[veld] = waarde;
+  if (veld === "start" && s.knip <= s.start) s.knip = Math.round((s.start + 0.5) * 100) / 100;
+  if (veld === "knip" && s.start >= s.knip) s.start = Math.max(0, Math.round((s.knip - 2) * 100) / 100);
+  if (veld === "boven" && s.onder < s.boven + 0.1) s.onder = Math.min(1, s.boven + 0.1);
+  if (veld === "onder" && s.boven > s.onder - 0.1) s.boven = Math.max(0, s.onder - 0.1);
+  s.klaar = false;
+  tekenVelden(); tekenLijst(); bewaar();
+}
+function spring(dt) { proef = false; $("bevroren").style.display = "none"; v.pause(); v.currentTime = Math.min(v.duration || 0, Math.max(0, v.currentTime + dt)); }
+function speelProef() {
+  const s = inst();
+  proef = true; $("bevroren").style.display = "none";
+  v.currentTime = s.start; v.play();
+}
+function tik() {
+  $("nu").textContent = nl(v.currentTime) + " s";
+  if (document.activeElement !== $("balk")) $("balk").value = v.currentTime;
+  if (proef && v.currentTime >= inst().knip) {
+    v.pause(); v.currentTime = inst().knip; proef = false; $("bevroren").style.display = "block";
+  }
+  requestAnimationFrame(tik);
+}
+function volgende() {
+  inst().klaar = true;
+  const rest = CLIPS.map((c, i) => i).filter(i => staat.clips[CLIPS[i][0]].gebruik && !staat.clips[CLIPS[i][0]].klaar);
+  if (rest.length) staat.i = rest.find(i => i > staat.i) ?? rest[0];
+  laad();
+}
+
+$("lijst").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { staat.i = +b.dataset.i; laad(); } });
+document.querySelectorAll("button[data-stap]").forEach(b => b.onclick = () => spring(+b.dataset.stap));
+document.querySelectorAll("button[data-beeld]").forEach(b => b.onclick = () => spring(+b.dataset.beeld / 30));
+$("balk").oninput = () => { proef = false; $("bevroren").style.display = "none"; v.pause(); v.currentTime = +$("balk").value; };
+$("speel").onclick = () => { proef = false; $("bevroren").style.display = "none"; v.paused ? v.play() : v.pause(); };
+$("traag").onclick = () => { v.playbackRate = v.playbackRate === 1 ? 0.5 : 1; v.defaultPlaybackRate = v.playbackRate; $("traag").textContent = "Halve snelheid: " + (v.playbackRate === 1 ? "uit" : "aan"); };
+$("proef").onclick = speelProef;
+$("zetstart").onclick = () => zet("start", v.currentTime);
+$("zetknip").onclick = () => zet("knip", v.currentTime);
+for (const veld of ["start", "knip", "boven", "onder"]) $(veld).onchange = () => zet(veld, parseFloat($(veld).value));
+$("bovenr").oninput = () => zet("boven", +$("bovenr").value);
+$("onderr").oninput = () => zet("onder", +$("onderr").value);
+$("gebruik").onchange = () => { inst().gebruik = $("gebruik").checked; tekenLijst(); bewaar(); };
+$("klaar").onclick = volgende;
+$("herstel").onclick = () => { staat.clips[clip()[0]] = voorstel(clip()); laad(); };
+$("kopieer").onclick = () => {
+  const t = $("uit"); t.select();
+  if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => document.execCommand("copy"));
+  else document.execCommand("copy");
+};
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.tagName === "INPUT" && e.target.type === "number") return;
+  const k = e.key.toLowerCase();
+  if (k === "arrowleft") spring(-0.1);
+  else if (k === "arrowright") spring(0.1);
+  else if (k === ",") spring(-1 / 30);
+  else if (k === ".") spring(1 / 30);
+  else if (k === " ") { e.preventDefault(); $("speel").onclick(); }
+  else if (k === "s") zet("start", v.currentTime);
+  else if (k === "k") zet("knip", v.currentTime);
+  else if (k === "v") speelProef();
+  else if (k === "enter") { e.preventDefault(); volgende(); }
+  else return;
+  if (e.target.tagName === "BUTTON" || e.target.type === "range") e.target.blur();
+});
+laad();
+requestAnimationFrame(tik);
+</script>
+</body>
+</html>

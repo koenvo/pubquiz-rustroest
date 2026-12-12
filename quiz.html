@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Goal of blok?</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #fff; color: #111;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 40px; }
+  header { display: flex; align-items: center; gap: 22px; margin-bottom: 14px;
+    padding-bottom: 16px; border-bottom: 6px solid #f54a00; }
+  header img { height: 120px; width: auto; }
+  h1 { margin: 0; font-size: 44px; line-height: 1.1; }
+  h1 span { color: #f54a00; }
+  p.hulp { margin: 0 0 22px; color: #555; font-size: 15px; }
+  kbd { background: #f1f1f1; border: 1px solid #bbb; border-radius: 4px;
+    padding: 1px 6px; font: inherit; font-size: 13px; color: #222; }
+  #rooster { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 28px; }
+  .rij { display: grid; grid-template-columns: 54px 1fr 1fr; gap: 10px; align-items: center; }
+  .nr { font-size: 28px; font-weight: 700; text-align: right; padding-right: 6px;
+    font-variant-numeric: tabular-nums; }
+  button { font: inherit; font-size: 20px; font-weight: 600; padding: 14px 10px;
+    border-radius: 10px; border: 3px solid #111; cursor: pointer; color: #fff; }
+  button.vraag { background: #f54a00; color: #111; }
+  button.antwoord { background: #111; color: #fff; }
+  button:hover { filter: brightness(1.12); }
+  button.antwoord:hover { background: #333; filter: none; }
+  button:focus-visible { outline: 3px solid #f54a00; outline-offset: 2px; }
+  button.gehad, button.gehad:hover { background: #eee; color: #999; border-color: #ccc; }
+  #wis { margin-top: 26px; font-size: 14px; font-weight: 400; padding: 8px 14px;
+    background: #fff; color: #555; border: 1px solid #bbb; }
+
+  #speler { position: fixed; inset: 0; background: #000; display: none;
+    align-items: center; justify-content: center; cursor: none; }
+  #speler.open { display: flex; }
+  #speler video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #label { position: absolute; top: 24px; left: 32px; font-size: 44px; font-weight: 800;
+    color: #fff; text-shadow: 0 2px 8px #000, 0 0 2px #000; pointer-events: none; }
+  #fout { position: absolute; bottom: 40px; left: 0; right: 0; text-align: center;
+    font-size: 22px; color: #ff8080; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="rustroest-logo.png" alt="Rust Roest">
+    <h1>Is het een <span>goal</span><br>of een <span>blok</span>?</h1>
+  </header>
+  <p class="hulp">
+    Klik op een knop om af te spelen.
+    <kbd>Esc</kbd> sluiten ·
+    <kbd>spatie</kbd> of <kbd>R</kbd> opnieuw ·
+    <kbd>P</kbd> pauze ·
+    <kbd>→</kbd> volgende (vraag → antwoord → volgende vraag) ·
+    <kbd>←</kbd> vorige
+  </p>
+  <div id="rooster"></div>
+  <button id="wis">Afgespeeld-markering wissen</button>
+</main>
+
+<div id="speler">
+  <video id="video" playsinline preload="auto"></video>
+  <div id="label"></div>
+  <div id="fout"></div>
+</div>
+
+<script>
+const AANTAL = 18;
+const OPSLAG = "goal-of-blok-quiz-gehad-v1";
+
+const rooster = document.getElementById("rooster");
+const speler = document.getElementById("speler");
+const video = document.getElementById("video");
+const label = document.getElementById("label");
+const fout = document.getElementById("fout");
+
+// Afspeellijst: vraag 1, antwoord 1, vraag 2, ...
+const lijst = [];
+for (let n = 1; n <= AANTAL; n++) {
+  for (const soort of ["vraag", "antwoord"]) {
+    lijst.push({ n, soort, bestand: `clips/${String(n).padStart(2, "0")}_${soort}.mp4` });
+  }
+}
+
+let gehad = new Set();
+try { gehad = new Set(JSON.parse(localStorage.getItem(OPSLAG) || "[]")); } catch (e) {}
+function bewaar() {
+  try { localStorage.setItem(OPSLAG, JSON.stringify([...gehad])); } catch (e) {}
+}
+
+let huidig = -1;
+
+// Twee kolommen: 1-7 links, 8-14 rechts.
+const helft = Math.ceil(AANTAL / 2);
+for (let r = 0; r < helft; r++) {
+  for (const n of [r + 1, r + 1 + helft]) {
+    if (n > AANTAL) continue;
+    const rij = document.createElement("div");
+    rij.className = "rij";
+    rij.innerHTML = `<div class="nr">${n}</div>`;
+    for (const soort of ["vraag", "antwoord"]) {
+      const i = (n - 1) * 2 + (soort === "vraag" ? 0 : 1);
+      const knop = document.createElement("button");
+      knop.className = soort + (gehad.has(i) ? " gehad" : "");
+      knop.textContent = soort === "vraag" ? "Vraag" : "Antwoord";
+      knop.dataset.i = i;
+      knop.addEventListener("click", () => open(i));
+      rij.appendChild(knop);
+    }
+    rooster.appendChild(rij);
+  }
+}
+
+function knopVan(i) { return rooster.querySelector(`button[data-i="${i}"]`); }
+
+function speel(i) {
+  huidig = i;
+  const item = lijst[i];
+  fout.textContent = "";
+  label.textContent = item.soort === "vraag" ? `${item.n}` : `${item.n} · antwoord`;
+  video.src = item.bestand;
+  video.currentTime = 0;
+  video.play().catch(() => {});
+  gehad.add(i);
+  bewaar();
+  knopVan(i).classList.add("gehad");
+}
+
+function open(i) {
+  speler.classList.add("open");
+  const vraag = speler.requestFullscreen || speler.webkitRequestFullscreen;
+  if (vraag && !volledig()) {
+    try { const p = vraag.call(speler); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
+  speel(i);
+}
+
+function volledig() {
+  return document.fullscreenElement || document.webkitFullscreenElement;
+}
+
+function sluit() {
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+  speler.classList.remove("open");
+  if (volledig()) {
+    (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  }
+  if (huidig >= 0) knopVan(huidig).focus();
+}
+
+function opnieuw() {
+  video.currentTime = 0;
+  video.play().catch(() => {});
+}
+
+// Esc in fullscreen wordt door de browser afgehandeld: dan sluiten we de speler mee.
+for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) {
+  document.addEventListener(ev, () => {
+    if (!volledig() && speler.classList.contains("open")) sluit();
+  });
+}
+
+video.addEventListener("error", () => {
+  if (video.getAttribute("src")) fout.textContent = `Kan ${lijst[huidig].bestand} niet laden`;
+});
+speler.addEventListener("click", opnieuw);
+
+document.addEventListener("keydown", (e) => {
+  if (!speler.classList.contains("open")) return;
+  const k = e.key;
+  if (k === "Escape") { sluit(); }
+  else if (k === " " || k === "r" || k === "R" || k === "Enter") { opnieuw(); }
+  else if (k === "p" || k === "P") { video.paused ? video.play() : video.pause(); }
+  else if (k === "ArrowRight" && huidig < lijst.length - 1) { speel(huidig + 1); }
+  else if (k === "ArrowLeft" && huidig > 0) { speel(huidig - 1); }
+  else return;
+  e.preventDefault();
+});
+
+document.getElementById("wis").addEventListener("click", () => {
+  gehad.clear();
+  bewaar();
+  rooster.querySelectorAll("button.gehad").forEach((b) => b.classList.remove("gehad"));
+});
+</script>
+</body>
+</html>

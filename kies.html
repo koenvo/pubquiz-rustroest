@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goal of blok kiezen</title>
+<style>
+  :root { --bg:#14161a; --panel:#1f2329; --text:#e8eaed; --muted:#9aa3ad; --accent:#f2b705; --line:#343a43; --bad:#e5604d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); }
+  h1 { font-size:17px; margin:0 12px 0 0; }
+  button { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.on { background:var(--accent); color:#14161a; border-color:var(--accent); font-weight:600; }
+  button.kies { background:var(--accent); color:#14161a; border-color:var(--accent); font-weight:600; padding:9px 18px; }
+  button.af { color:var(--bad); }
+  .voortgang { color:var(--muted); margin-left:auto; }
+  main { display:grid; grid-template-columns: 1fr 260px; gap:16px; padding:16px; }
+  .duel { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .kant { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .kant video { max-height:66vh; max-width:100%; background:#000; border-radius:4px; }
+  .kant .naam { font-weight:600; }
+  .kant .oms { color:var(--muted); text-align:center; min-height:2.9em; }
+  .knoppen { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  aside { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; align-self:start; }
+  aside h2 { font-size:14px; margin:0 0 6px; color:var(--muted); font-weight:600; }
+  ol { margin:0 0 14px; padding-left:22px; }
+  ol li.reserve { color:var(--muted); }
+  .klein { color:var(--muted); font-size:13px; }
+  .klaar { grid-column:1 / -1; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:24px; }
+  textarea { width:100%; height:150px; background:#0e1013; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font:13px ui-monospace, monospace; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Welk fragment is beter voor de quiz?</h1>
+  <button id="tab-blok">Blokken</button>
+  <button id="tab-goal">Goals</button>
+  <button id="terug">Ongedaan maken (Z)</button>
+  <button id="opnieuw">Opnieuw beginnen</button>
+  <span class="voortgang" id="voortgang"></span>
+</header>
+<main>
+  <section id="veld"></section>
+  <aside>
+    <h2>Tussenstand</h2>
+    <ol id="stand"></ol>
+    <h2>Afgevallen</h2>
+    <p class="klein" id="af"></p>
+    <p class="klein">Toetsen: ← links beter · → rechts beter · Q links valt af · P rechts valt af · spatie herstart · Z ongedaan maken</p>
+  </aside>
+</main>
+<script>
+const TOP = 7; // 5 voor de quiz + 2 reserve
+const V = [
+  // nr, YouTube-id, soort, omschrijving
+  [12,"H6A0snC5Yc8","blok","Schot bij de korf, verdediger komt van achteren"],
+  [16,"R8D--DjzmAk","blok","Schot dicht bij de korf, verdediger erbovenop (tekst in beeld)"],
+  [14,"0cp9ICyYIO0","blok","Eerste verdediger uitgespeeld, tweede springt (tekst in eerste 3 s)"],
+  [38,"-JpxPDQGAF8","blok","Zaal, verdediger springt hoog"],
+  [43,"PMAso_omjIQ","blok","Zaal, bal vliegt weg"],
+  [29,"rSSQF3ptXvI","blok","Buiten bij de paal, bal vliegt ver weg"],
+  [35,"XJQz1v0ON_k","blok","Bal vliegt richting basketbalbord, kort fragment"],
+  [18,"m9DP0dfyxZo","blok","Uitbraak, schot met verdediger erbij (afloop onzeker, tekst bovenin)"],
+  [26,"Q5fmMHt5Pxc","blok","Afstandsschot buiten, wazig"],
+  [19,"8XPqb3WQ4y8","blok","Duel onder de korf, discussiegeval (tekst in beeld)"],
+  [10,"JvpnXAUGTgA","blok","Meerdere blokken, tekst en rode cirkel verklappen het"],
+  [41,"_y3pmJ6EwsY","blok","Rebound en duel bij de korf, afloop onzeker"],
+  [37,"TmzSb6JJARM","blok","Wissel komt erin en blokt meteen, ver weg"],
+  [28,"z8b0nTBzcyw","blok","Avond, ver weg"],
+  [40,"XRvxOCGkyVo","goal","Schot met verdediger vlak ervoor ('of toch verdedigd?')"],
+  [44,"yhw1l--QqU0","goal","Sprong naar de korf, verdediger springt mee"],
+  [32,"GaWnrbyRFQE","goal","Korfbal League, schot uit de draai tussen verdedigers"],
+  [5,"dtHegpQ3AOk","goal","Luchtduel bij de korf, eigen goal? (tekst in beeld)"],
+  [23,"A0aMNPH-xcQ","goal","Doorloopbal met verdediger ervoor (scorebalk in beeld)"],
+  [30,"gfYUuzqvGXg","goal","Zaal, schot over verdedigers heen"],
+  [45,"EQQecdZ0nLg","goal","Lange assist, schot met verdediger die instapt"],
+  [11,"yjjsx4n9z_s","goal","Bal tussen de benen door, dan schot (tekst bovenin)"],
+  [4,"1Mbp6rfpEHE","goal","Avondwedstrijd, herhaling dichterbij"],
+  [6,"wrKPb7fIE50","goal","Assist aan zichzelf, verdediger springt mee"],
+  [9,"7PN3Iq6Stjw","goal","Assist, schot onder druk, tegenlicht"],
+  [22,"FuwHaPjtQfI","goal","Samenspel, afronding bij de korf (tekst 'lekker afgemaakt')"],
+  [24,"IhMVogOzHPs","goal","Assist en schot, verdediger springt mee"],
+  [27,"yaH051-XPCo","goal","Speler valt, doorgespeeld en gescoord"],
+  [42,"r9XoxUhH98g","goal","Schot dicht bij de korf, buiten"],
+  [46,"d4lOFR2xUz4","goal","Samenspel, schot bij de paal"],
+  [48,"JcB36xLIszk","goal","Schot bij de korf, ver weg"],
+  [39,"j0eMmAmwVpk","goal","Sprongschot, verdediger op afstand"],
+  [49,"NVi99iz5Vlw","goal","Bal in één keer doorgetikt van afstand"],
+  [47,"PZiFiHiExE8","goal","Hoge sprong vlak bij de korf, ver weg"],
+  [36,"qSty3ELgtjk","goal","Actie naar de korf ('of toch lopen?')"],
+  [20,"52J9RmrYXOk","goal","Schijnbeweging, twee verdedigers de verkeerde kant op"],
+  [34,"EeFHHoj-Fps","goal","Schijnbeweging, ver weg (afloop onzeker)"],
+  [50,"_5BQreT1Jhc","goal","Bijzondere vrije bal (afloop onzeker)"],
+  [1,"0-5pb1KsI7U","goal","Aanval buiten, ver weg (tekst 'mooie goal')"],
+  [2,"0ZWVhqmhp5M","goal","Looplijn en doorloopbal, ver weg"],
+  [3,"oOGq9Vxh2Xg","goal","Schijnbeweging, ver weg"],
+  [7,"De-0rNFxmxM","goal","Lange assist, ver weg, schemer"],
+  [15,"rNW0Qo2Uzds","goal","Bal binnengehouden en afgerond, ver weg"],
+  [17,"OQ8i1lTsQhI","goal","Pass die in de korf valt"],
+  [25,"s6njeUtqxpM","goal","Aanval buiten, lage resolutie"],
+  [31,"AtBQbnZaF8E","goal","Bal tussen de benen door, zaal, ver weg"],
+];
+const INFO = Object.fromEntries(V.map(v => [v[0], {nr:v[0], id:v[1], soort:v[2], oms:v[3]}]));
+const pad = n => String(n).padStart(2, "0");
+const bestand = nr => `bron/${pad(nr)}_${INFO[nr].id}.mp4`;
+const SLEUTEL = "goal-of-blok-keuze-v1";
+
+function vers(soort) {
+  return { wachtrij: V.filter(v => v[2] === soort).map(v => v[0]), top: [], buiten: [], af: [], huidig: null, vergelijkingen: 0 };
+}
+let staat = { tab: "blok", blok: vers("blok"), goal: vers("goal") };
+let historie = [];
+try { const s = JSON.parse(localStorage.getItem(SLEUTEL)); if (s && s.blok && s.goal) staat = s; } catch (e) {}
+const bewaar = () => { try { localStorage.setItem(SLEUTEL, JSON.stringify(staat)); } catch (e) {} };
+const S = () => staat[staat.tab];
+
+// Zet de volgende uitdager klaar; geeft false als deze soort klaar is.
+function volgende() {
+  const s = S();
+  while (!s.huidig) {
+    if (!s.wachtrij.length) return false;
+    const x = s.wachtrij.shift();
+    if (!s.top.length) { s.top.push(x); continue; }
+    s.huidig = { x, lo: 0, hi: s.top.length, poort: s.top.length >= TOP };
+  }
+  return true;
+}
+function tegenstander() {
+  const { lo, hi, poort } = S().huidig;
+  return poort ? S().top.length - 1 : Math.floor((lo + hi) / 2);
+}
+function plaats() {
+  const s = S(), h = s.huidig;
+  s.top.splice(h.lo, 0, h.x);
+  if (s.top.length > TOP) s.buiten.unshift(s.top.pop());
+  s.huidig = null;
+}
+function stap(actie) {
+  const s = S();
+  if (!s.huidig) return;
+  historie.push(JSON.stringify(staat));
+  const h = s.huidig, i = tegenstander();
+  if (actie === "links" || actie === "rechts") {
+    s.vergelijkingen++;
+    if (actie === "links") { // uitdager wint
+      if (h.poort) { h.poort = false; h.hi = s.top.length - 1; } else h.hi = i;
+    } else {
+      if (h.poort) { s.buiten.push(h.x); s.huidig = null; } else h.lo = i + 1;
+    }
+    if (s.huidig && h.lo >= h.hi) plaats();
+  } else if (actie === "linksaf") {
+    s.af.push(h.x); s.huidig = null;
+  } else if (actie === "rechtsaf") {
+    s.af.push(s.top[i]); s.top.splice(i, 1);
+    if (!s.top.length) { s.top.push(h.x); s.huidig = null; }
+    else s.huidig = { x: h.x, lo: 0, hi: s.top.length, poort: false };
+  }
+  bewaar(); teken();
+}
+function terug() {
+  if (!historie.length) return;
+  staat = JSON.parse(historie.pop()); bewaar(); teken();
+}
+
+function kaart(nr, kant, label) {
+  const k = kant === "links";
+  return `<div class="kant">
+    <div class="naam">${label} · nr ${pad(nr)}</div>
+    <video src="${bestand(nr)}" autoplay muted loop playsinline controls></video>
+    <div class="oms">${INFO[nr].oms}</div>
+    <div class="knoppen">
+      <button class="kies" data-actie="${kant}">${k ? "← Deze is beter" : "Deze is beter →"}</button>
+      <button class="af" data-actie="${kant}af">Valt af (${k ? "Q" : "P"})</button>
+    </div></div>`;
+}
+function resultaat() {
+  const regel = soort => {
+    const s = staat[soort];
+    return `${soort}: top ${s.top.map(pad).join(", ") || "-"} | daarna ${s.buiten.map(pad).join(", ") || "-"} | afgevallen ${s.af.map(pad).join(", ") || "-"}`;
+  };
+  return regel("blok") + "\n" + regel("goal");
+}
+function teken() {
+  const bezig = volgende();
+  const s = S();
+  bewaar();
+  document.getElementById("tab-blok").className = staat.tab === "blok" ? "on" : "";
+  document.getElementById("tab-goal").className = staat.tab === "goal" ? "on" : "";
+  document.getElementById("voortgang").textContent =
+    `${s.vergelijkingen} vergelijkingen · nog ${s.wachtrij.length + (s.huidig ? 1 : 0)} te plaatsen`;
+  document.getElementById("stand").innerHTML = s.top.map((nr, i) =>
+    `<li class="${i >= 5 ? "reserve" : ""}">nr ${pad(nr)}${i >= 5 ? " (reserve)" : ""}</li>`).join("");
+  document.getElementById("af").textContent = s.af.map(pad).join(", ") || "nog geen";
+  const veld = document.getElementById("veld");
+  if (bezig) {
+    veld.className = "duel";
+    veld.innerHTML = kaart(s.huidig.x, "links", "Nieuw") + kaart(s.top[tegenstander()], "rechts", `Nu op plek ${tegenstander() + 1}`);
+  } else {
+    const ander = staat.tab === "blok" ? "goal" : "blok";
+    const anderKlaar = !staat[ander].wachtrij.length && !staat[ander].huidig;
+    veld.className = "klaar";
+    veld.innerHTML = `<h2>${staat.tab === "blok" ? "Blokken" : "Goals"} zijn gerangschikt</h2>
+      <p>${anderKlaar ? "Beide soorten zijn klaar." : `Ga verder met de ${ander === "blok" ? "blokken" : "goals"} via de knop bovenin.`}
+      Plak dit resultaat terug in de chat:</p>
+      <textarea readonly id="uit">${resultaat()}</textarea>
+      <p><button id="kopieer">Kopieer resultaat</button></p>`;
+    document.getElementById("kopieer").onclick = () => {
+      const t = document.getElementById("uit"); t.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(t.value).catch(() => document.execCommand("copy"));
+      else document.execCommand("copy");
+    };
+  }
+}
+document.getElementById("veld").addEventListener("click", e => {
+  const b = e.target.closest("button[data-actie]"); if (b) stap(b.dataset.actie);
+});
+document.getElementById("tab-blok").onclick = () => { staat.tab = "blok"; teken(); };
+document.getElementById("tab-goal").onclick = () => { staat.tab = "goal"; teken(); };
+document.getElementById("terug").onclick = terug;
+document.getElementById("opnieuw").onclick = () => {
+  if (!confirm("Alle keuzes wissen en opnieuw beginnen?")) return;
+  historie.push(JSON.stringify(staat));
+  staat = { tab: staat.tab, blok: vers("blok"), goal: vers("goal") }; teken();
+};
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "arrowleft") stap("links");
+  else if (k === "arrowright") stap("rechts");
+  else if (k === "q") stap("linksaf");
+  else if (k === "p") stap("rechtsaf");
+  else if (k === "z") terug();
+  else if (k === " ") { e.preventDefault(); document.querySelectorAll("video").forEach(v => { v.currentTime = 0; v.play(); }); }
+});
+teken();
+</script>
+</body>
+</html>
